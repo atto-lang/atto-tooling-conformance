@@ -1,0 +1,5 @@
+v1 0 41 a send -
+v1 3 99 b receive 41
+---
+v1 0 1 a send -
+v1 3 2 b receive 1
