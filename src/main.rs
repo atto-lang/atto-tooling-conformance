@@ -1,4 +1,5 @@
-use std::io::{self, Read};
+mod input;
+use std::io;
 use std::process::ExitCode;
 
 fn rows(input: &str) -> impl Iterator<Item = (usize, Vec<&str>)> {
@@ -62,10 +63,18 @@ fn parse(input: &str) -> Result<Vec<Row<'_>>, String> {
     Ok(result)
 }
 fn run(input: &str, _args: &[String]) -> Result<String, String> {
-    let (a, b) = input
-        .split_once("\n---\n")
-        .ok_or("missing stream separator")?;
-    let (a, b) = (parse(a)?, parse(b)?);
+    let mut offset = 0;
+    let mut separator = None;
+    for line in input.split_inclusive('\n') {
+        if line.trim_end_matches(['\r', '\n']) == "---"
+            && separator.replace((offset, offset + line.len())).is_some()
+        {
+            return Err("expected exactly one stream separator".into());
+        }
+        offset += line.len();
+    }
+    let (before, after) = separator.ok_or("missing stream separator")?;
+    let (a, b) = (parse(&input[..before])?, parse(&input[after..])?);
     let first = a.iter().zip(&b).position(|(a, b)| a != b);
     if let Some(index) = first.or_else(|| (a.len() != b.len()).then_some(a.len().min(b.len()))) {
         return Err(format!("first normalized difference at event {index}"));
@@ -74,16 +83,35 @@ fn run(input: &str, _args: &[String]) -> Result<String, String> {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let mut input = String::new();
-    let result = io::stdin()
-        .read_to_string(&mut input)
+    let args = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string().map_err(|_| "arguments must be UTF-8"))
+        .collect::<Result<Vec<_>, _>>();
+    let args = match args {
+        Ok(args) => args,
+        Err(e) => {
+            eprintln!("{e}");
+            return ExitCode::from(2);
+        }
+    };
+    if !args.is_empty() {
+        eprintln!("unexpected arguments");
+        return ExitCode::from(2);
+    }
+    let result = input::text(io::stdin().lock(), 1024 * 1024)
         .map_err(|error| format!("stdin: {error}"))
-        .and_then(|_| run(&input, &args));
+        .and_then(|input| run(&input, &args));
     match result {
         Ok(output) => {
-            print!("{output}");
-            ExitCode::SUCCESS
+            use std::io::Write;
+            match std::io::stdout().lock().write_all(output.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("stdout: {error}");
+                    ExitCode::from(2)
+                }
+            }
         }
         Err(error) => {
             eprintln!("{error}");

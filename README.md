@@ -23,3 +23,7 @@ Run the tests with `cargo test --locked`.
 ## Current scope
 
 The checked-in example uses synthetic streams. Passing it does not establish parity for a compiler backend.
+
+## Input limits
+
+Standard input is limited to 1 MiB.
