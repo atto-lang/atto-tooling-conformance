@@ -1,11 +1,29 @@
-# atto-tooling-conformance
+# Compare normalized actor fixtures
 
-Cross-backend golden fixtures for tooling schemas, diagnostics and runtime events.
+Compare reference and candidate event streams after normalizing stream-local IDs. Preserve event order, actor, kind, tick and causal position.
 
-## First milestone
+## Input
 
-Compare normalized tool outputs across available compiler adapters.
+Separate streams with one line containing `---`. Event rows use `v1 TICK ID ACTOR KIND CAUSE`, with a previous event ID or `-` as cause.
 
-## Status
+## Run
 
-This repository currently documents the proposed scope.
+```sh
+cargo run --locked < examples/input.txt
+```
+
+Expected stdout:
+
+```text
+equivalent: 2 events
+```
+
+Run the tests with `cargo test --locked`.
+
+## Current scope
+
+The checked-in example uses synthetic streams. Passing it does not establish parity for a compiler backend.
+
+## Input limits
+
+Standard input is limited to 1 MiB.
