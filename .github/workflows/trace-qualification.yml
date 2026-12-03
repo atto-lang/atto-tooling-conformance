@@ -55,3 +55,13 @@ jobs:
           cat history-actual.json
           printf '%s\n' '{"states":204,"transitions":1836,"admitted":483,"rejected":1353,"mutationControls":6,"intervalHistories":90,"outcomeHistories":810,"linearizable":294,"nonlinearizable":516,"historyControls":3}' > history-expected.json
           diff -u history-expected.json history-actual.json
+      - name: Replay observed mailbox history through Rust CLI
+        run: |
+          actual="$(printf 'mailbox-history-v1 a 1 1 2\nop 1 1 4 send 1 ok\nop 2 2 3 graceful - ok\nop 3 5 6 send 2 closed\n' | cargo +1.85.1 run --locked -- --mailbox-history-v1)"
+          test "$actual" = 'LINEARIZABLE: 1 2 3'
+          set +e
+          printf 'mailbox-history-v1 a 1 1 2\nop 1 3 4 send 1 ok\nop 2 1 2 graceful - ok\n' | target/debug/atto-tooling-conformance --mailbox-history-v1 2> history-error.txt
+          status=$?
+          set -e
+          test "$status" = 2
+          grep -Fx 'NONLINEARIZABLE: no real-time-respecting serialization' history-error.txt
