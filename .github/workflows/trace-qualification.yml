@@ -67,5 +67,7 @@ jobs:
           grep -Fx 'NONLINEARIZABLE: no real-time-respecting serialization' history-error.txt
       - name: Execute actual Java logical proxy and replay histories
         run: |
-          test "$(java -version 2>&1 | head -1 | grep -c '21\.') " = "1 "
+          test -x "${JAVA_HOME_21_X64:?JDK 21 unavailable}/bin/javac"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
           bash ci/java-proxy-history.sh
