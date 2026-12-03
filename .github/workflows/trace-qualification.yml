@@ -95,3 +95,5 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           bash ci/java-resource-history.sh
+      - name: Verify signed runtime evidence controls
+        run: node receipts/test-runtime-evidence.mjs
