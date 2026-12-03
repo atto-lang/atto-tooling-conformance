@@ -48,3 +48,10 @@ jobs:
           z3 -smt2 formal/mailbox-conservation.smt2 > mailbox-actual.txt
           printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' > mailbox-expected.txt
           diff -u mailbox-expected.txt mailbox-actual.txt
+      - name: Check bounded mailbox identity and admission histories
+        run: |
+          node --version
+          node formal/mailbox-identity-history.mjs > history-actual.json
+          cat history-actual.json
+          printf '%s\n' '{"states":204,"transitions":1836,"admitted":483,"rejected":1353,"mutationControls":6,"intervalHistories":90,"outcomeHistories":810,"linearizable":294,"nonlinearizable":516,"historyControls":3}' > history-expected.json
+          diff -u history-expected.json history-actual.json
