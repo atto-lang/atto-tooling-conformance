@@ -27,12 +27,15 @@ public final class ProxyMailboxHistoryProbe {
             return result;
         }
         void write(Path file, int capacity) throws Exception {
+            write(file, capacity, false);
+        }
+        void write(Path file, int capacity, boolean proxy) throws Exception {
             check(rows.size() > 0 && rows.size() <= 8 && endpoints.get() == 2L * rows.size(),
                 "incomplete history");
             var sorted = new ArrayList<>(rows);
             sorted.sort(Comparator.comparingLong(Row::id));
-            StringBuilder out = new StringBuilder("mailbox-history-v1 proxy.1 1 ")
-                .append(capacity).append(" 2\n");
+            StringBuilder out = new StringBuilder(proxy ? "proxy-mailbox-history-v1 proxy.1 1 " : "mailbox-history-v1 proxy.1 1 ")
+                .append(capacity).append(" ").append(proxy ? capacity : 2).append("\n");
             for (Row row : sorted) out.append("op ").append(row.id()).append(' ')
                 .append(row.inv()).append(' ').append(row.resp()).append(' ')
                 .append(row.kind()).append(' ').append(row.message()).append(' ')
@@ -128,6 +131,56 @@ public final class ProxyMailboxHistoryProbe {
             h.write(out.resolve(String.format("race-%03d.history",round)),1);
         }
     }
+    static void retained(Path out) throws Exception {
+        History h = new History();
+        try (var m = new LogicalActorProxyMailboxV1(1,1,1)) {
+            check(send(h,m,31).equals("ok"),"admit");
+            check(begin(h,m).equals("begin:31"),"dispatch");
+            check(send(h,m,32).equals("full"),"dispatch must not refund credit");
+            retire(h,m,31,1);
+            check(send(h,m,33).equals("ok"),"retirement must refund credit");
+            close(h,m);
+            h.write(out.resolve("retained.proxy.history"),1,true);
+        }
+    }
+    static void activeClose(Path out) throws Exception {
+        History h = new History();
+        try (var m = new LogicalActorProxyMailboxV1(1,1,1)) {
+            check(send(h,m,41).equals("ok"),"admit");
+            check(begin(h,m).equals("begin:41"),"dispatch");
+            close(h,m);
+            check(m.snapshot().retainedMessages()==0 && m.snapshot().outstandingMessages()==0,
+                "close must clear logical receipts");
+            check(h.observe("retire","41",() -> {
+                try { m.complete(1); return "ok"; }
+                catch (IllegalStateException e) {
+                    if (!"logical proxy mailbox is closed".equals(e.getMessage())) throw e;
+                    return "denied";
+                }
+            }).equals("denied"),"late completion must be denied");
+            close(h,m);
+            h.write(out.resolve("active-close.proxy.history"),1,true);
+        }
+    }
+    static void sparse(Path out, boolean refill) throws Exception {
+        History h = new History();
+        try (var m = new LogicalActorProxyMailboxV1(2,1,2)) {
+            check(send(h,m,51).equals("ok"),"admit first");
+            check(send(h,m,52).equals("ok"),"admit second");
+            check(begin(h,m).equals("begin:51"),"dispatch first");
+            check(begin(h,m).equals("begin:52"),"dispatch second");
+            retire(h,m,52,2);
+            check(send(h,m,53).equals("ok"),"sparse completion refunds credit");
+            if (refill) {
+                retire(h,m,51,1);
+                check(begin(h,m).equals("begin:53"),"watermark advance must resume dispatch");
+            } else {
+                check(begin(h,m).equals("denied"),"sparse window must fence dispatch");
+                retire(h,m,51,1);
+            }
+            h.write(out.resolve((refill?"sparse-resume":"sparse-fence")+".proxy.history"),2,true);
+        }
+    }
     public static void main(String[] args) throws Exception {
         check(args.length==1,"expected output directory");
         Path out=Path.of(args[0]);
@@ -135,5 +188,10 @@ public final class ProxyMailboxHistoryProbe {
         fifo(out);
         for(int i=0;i<64;i++) race(out,i);
         System.out.println("JAVA_PROXY_MAILBOX_HISTORIES=65");
+        retained(out);
+        activeClose(out);
+        sparse(out,false);
+        sparse(out,true);
+        System.out.println("JAVA_PROXY_CREDIT_HISTORIES=4");
     }
 }
