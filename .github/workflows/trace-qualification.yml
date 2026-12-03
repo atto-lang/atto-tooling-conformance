@@ -65,3 +65,7 @@ jobs:
           set -e
           test "$status" = 2
           grep -Fx 'NONLINEARIZABLE: no real-time-respecting serialization' history-error.txt
+      - name: Execute actual Java logical proxy and replay histories
+        run: |
+          test "$(java -version 2>&1 | head -1 | grep -c '21\.') " = "1 "
+          bash ci/java-proxy-history.sh
