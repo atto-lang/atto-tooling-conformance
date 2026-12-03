@@ -87,3 +87,5 @@ jobs:
           set -e
           test "$status" = 2
           grep -Fx 'line 5: invalid resource transition' resource-error.txt
+      - name: Replay actual native actor resource fences
+        run: bash ci/native-resource-history.sh
