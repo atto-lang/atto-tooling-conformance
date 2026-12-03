@@ -42,8 +42,8 @@ struct Trace {
 };
 
 static void one_incarnation(Trace& t,unsigned generation) {
-    NativeActorGroup group(77001,1);
     std::atomic<unsigned> stopped{0}, queued_drops{0}, active_drops{0};
+    NativeActorGroup group(77001,1);
     auto actor=group.adopt(77001,77,generation,[&]{ ++stopped; });
     check(group.mark_ready(actor),"ready");
     auto finalizer=group.runtime_finalizer(actor);
