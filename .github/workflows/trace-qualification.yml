@@ -97,3 +97,9 @@ jobs:
           bash ci/java-resource-history.sh
       - name: Verify signed runtime evidence controls
         run: node receipts/test-runtime-evidence.mjs
+      - name: Differentially verify actual Java read/write loan arbiter
+        run: |
+          test -x "${JAVA_HOME_21_X64:?JDK 21 unavailable}/bin/javac"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash ci/java-rw-loan-history.sh
