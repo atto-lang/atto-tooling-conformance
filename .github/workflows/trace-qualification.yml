@@ -73,3 +73,17 @@ jobs:
           bash ci/java-proxy-history.sh
       - name: Execute native LLVM repository mailbox component and replay
         run: bash ci/native-port-history.sh
+      - name: Check generation-bound resource proof and resource CLI
+        run: |
+          z3 -smt2 formal/resource-quiescence.smt2 > resource-actual.txt
+          cat resource-actual.txt
+          printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\n' > resource-expected.txt
+          diff -u resource-expected.txt resource-actual.txt
+          actual="$(printf 'resource-v1 1 a 1 open 0\nresource-v1 2 a 1 loan 1\nresource-v1 3 a 1 stop 0\nresource-v1 4 a 1 turn_quiet 0\nresource-v1 5 a 1 release 1\nresource-v1 6 a 1 reclaim 0\n' | cargo +1.85.1 run --locked -- --resource-v1)"
+          test "$actual" = 'valid resource v1: 6 events'
+          set +e
+          printf 'resource-v1 1 a 1 open 0\nresource-v1 2 a 1 loan 1\nresource-v1 3 a 1 stop 0\nresource-v1 4 a 1 turn_quiet 0\nresource-v1 5 a 1 reclaim 0\n' | target/debug/atto-tooling-conformance --resource-v1 2> resource-error.txt
+          status=$?
+          set -e
+          test "$status" = 2
+          grep -Fx 'line 5: invalid resource transition' resource-error.txt
