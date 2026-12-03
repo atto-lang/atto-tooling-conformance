@@ -71,3 +71,5 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           bash ci/java-proxy-history.sh
+      - name: Execute native LLVM repository mailbox component and replay
+        run: bash ci/native-port-history.sh
