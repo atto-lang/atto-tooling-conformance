@@ -1,0 +1,7 @@
+# Actor read/write loan differential profile
+
+The actual Java runtime ActorReadWriteLoans.java is pinned at atto-source.java commit 99c065de1717cbe485a36749371e5eabc6300d5b, blob 4a1d9063d7894a72233e9fc4d755acbfd8d91fb7. The independent JavaScript state-machine oracle enumerates all 9^5 = 59,049 five-operation histories from a fresh arbiter, for 295,245 per-step comparisons.
+
+Two logical owner identities, operations: read owner 0/1, write owner 0/1, close latest owner 0/1, close arbiter, close first-issued ticket owner 0/1. Each operation compares the observed outcome (including actual issued epoch and writable bit), active count, reader count, writer presence, and heldBy for both owners against latest and first-issued tickets. Closing the arbiter revokes views without dropping outstanding tickets; stale ticket close cannot retire a replacement ticket. A corrupted first expectation must fail. Java closes all latest tickets after each observed prefix and checks zero outstanding loans.
+
+The closed flag is the harness's record of a completed close call; runtime admission and heldBy results independently test its consequences. This is exhaustive only for five sequential operations, two fixed logical identities, a fresh instance, and this operation alphabet. Not a concurrent linearizability proof, actual compiler borrow checking, suspension legality, cross-actor generation proof or physical reclamation certificate. No production edits. Hosted execution pending.
