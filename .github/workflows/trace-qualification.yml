@@ -1,0 +1,45 @@
+name: Trace validator qualification
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Bind exact checkout and tree
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse HEAD HEAD^{tree}
+      - name: Pinned Rust toolchain
+        run: rustup toolchain install 1.85.1 --profile minimal
+      - name: Execute debug and optimized Rust tests
+        run: |
+          cargo +1.85.1 test --locked
+          cargo +1.85.1 test --locked --release
+      - name: Execute original comparator and lifecycle CLI
+        run: |
+          cargo +1.85.1 run --locked < examples/input.txt
+          actual="$(printf 'v2 1 a 1 0 open\nv2 2 a 1 0 stop\nv2 3 a 1 0 done\nv2 4 a 1 0 reclaim\n' | cargo +1.85.1 run --locked -- --lifecycle-v2)"
+          test "$actual" = "valid lifecycle v2: 4 events"
+          set +e
+          printf 'v2 1 a 1 0 open\nv2 2 a 1 0 reclaim\n' | target/debug/atto-tooling-conformance --lifecycle-v2
+          result=$?
+          set -e
+          test "$result" = 2
+      - name: Execute bounded generation proof
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y z3
+          z3 --version
+          z3 -smt2 formal/actor-trace-generation.smt2 > actual.txt
+          printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\n' > expected.txt
+          diff -u expected.txt actual.txt
