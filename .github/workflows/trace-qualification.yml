@@ -43,3 +43,8 @@ jobs:
           z3 -smt2 formal/actor-trace-generation.smt2 > actual.txt
           printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\nsat\n' > expected.txt
           diff -u expected.txt actual.txt
+      - name: Execute bounded mailbox accounting proof
+        run: |
+          z3 -smt2 formal/mailbox-conservation.smt2 > mailbox-actual.txt
+          printf 'unsat\nunsat\nunsat\nunsat\nunsat\nunsat\nunsat\nsat\nsat\nsat\n' > mailbox-expected.txt
+          diff -u mailbox-expected.txt mailbox-actual.txt
