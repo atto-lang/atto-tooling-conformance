@@ -1,5 +1,6 @@
 mod input;
 mod lifecycle;
+mod mailbox_history;
 use std::io;
 use std::process::ExitCode;
 
@@ -95,7 +96,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if !args.is_empty() && !(args.len() == 1 && args[0] == "--lifecycle-v2") {
+    if !args.is_empty() && !(args.len() == 1 && matches!(args[0].as_str(), "--lifecycle-v2" | "--mailbox-history-v1")) {
         eprintln!("unexpected arguments");
         return ExitCode::from(2);
     }
@@ -104,8 +105,10 @@ fn main() -> ExitCode {
         .and_then(|input| {
             if args.is_empty() {
                 run(&input, &args)
-            } else {
+            } else if args[0] == "--lifecycle-v2" {
                 lifecycle::validate(&input)
+            } else {
+                mailbox_history::validate(&input)
             }
         });
     match result {
