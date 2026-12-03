@@ -18,7 +18,7 @@ javac --release 21 -d "$work/classes" "$work/LogicalActorProxyMailboxV1.java" pr
 java -cp "$work/classes" dev.oreslang.runtime.ProxyMailboxHistoryProbe "$work/histories"
 cargo +1.85.1 build --locked --release
 count=0
-for history in "$work/histories/"*.history; do
+for history in "$work/histories/fifo.history" "$work/histories/"race-*.history; do
   result="$(target/release/atto-tooling-conformance --mailbox-history-v1 < "$history")"
   [[ "$result" == LINEARIZABLE:* ]]
   count=$((count+1))
@@ -34,3 +34,27 @@ test "$status" = 2
 grep -Fx 'NONLINEARIZABLE: no real-time-respecting serialization' "$work/mutant.err"
 echo "JAVA_PROXY_HISTORY_REPLAY=65/65"
 echo "JAVA_PROXY_FIFO_MUTATION=REJECTED"
+
+count=0
+for history in "$work/histories/"*.proxy.history; do
+  result="$(target/release/atto-tooling-conformance --mailbox-history-v1 < "$history")"
+  [[ "$result" == LINEARIZABLE:* ]]
+  count=$((count+1))
+done
+test "$count" = 4
+reject_history() {
+  set +e
+  target/release/atto-tooling-conformance --mailbox-history-v1 < "$1" 2> "$work/proxy-error.txt"
+  status=$?
+  set -e
+  test "$status" = 2
+  grep -Fx 'NONLINEARIZABLE: no real-time-respecting serialization' "$work/proxy-error.txt"
+}
+sed 's/^proxy-mailbox-history-v1 /mailbox-history-v1 /' "$work/histories/retained.proxy.history" > "$work/wrong-profile.history"
+reject_history "$work/wrong-profile.history"
+sed 's/begin - denied/begin - begin:53/' "$work/histories/sparse-fence.proxy.history" > "$work/sparse-mutant.history"
+reject_history "$work/sparse-mutant.history"
+sed 's/retire 41 denied/retire 41 ok/' "$work/histories/active-close.proxy.history" > "$work/late-mutant.history"
+reject_history "$work/late-mutant.history"
+echo "JAVA_PROXY_CREDIT_REPLAY=4/4"
+echo "JAVA_PROXY_CREDIT_MUTATIONS=3/3"
