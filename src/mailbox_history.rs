@@ -11,7 +11,7 @@ struct Op { id: u64, inv: u64, resp: u64, kind: Kind, outcome: Outcome }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Mode { Open, Graceful, Abrupt }
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Profile { Physical, Proxy }
+enum Profile { Physical, Proxy, NativePort }
 #[derive(Clone)]
 struct State { mode: Mode, queue: Vec<u64>, active: Vec<u64>, admitted: BTreeSet<u64>, order: Vec<u64> }
 
@@ -25,7 +25,7 @@ impl State {
             Kind::Send(id) => {
                 if self.mode != Mode::Open { return Closed; }
                 if self.admitted.contains(&id) { return Duplicate; }
-                let retained = self.queue.len() + if profile == Profile::Proxy { self.active.len() } else { 0 };
+                let retained = self.queue.len() + if profile != Profile::Physical { self.active.len() } else { 0 };
                 if retained >= capacity { return Full; }
                 self.admitted.insert(id);
                 self.order.push(id);
@@ -56,6 +56,10 @@ impl State {
                 } else { Denied }
             }
             Kind::Graceful => {
+                if profile == Profile::NativePort {
+                    self.mode = Mode::Graceful;
+                    return if self.queue.is_empty() && self.active.is_empty() { Ok } else { Denied };
+                }
                 if self.mode != Mode::Open { return Denied; }
                 self.mode = Mode::Graceful;
                 Ok
@@ -90,6 +94,7 @@ fn parse(input: &str) -> Result<(Profile, usize, usize, Vec<Op>), String> {
     let profile = match *version {
         "mailbox-history-v1" => Profile::Physical,
         "proxy-mailbox-history-v1" => Profile::Proxy,
+        "native-port-history-v1" => Profile::NativePort,
         _ => return Err("unknown history profile".into()),
     };
     if actor.len() > 128 || !actor.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b,b'.'|b'_'|b'-'))
@@ -99,7 +104,7 @@ fn parse(input: &str) -> Result<(Profile, usize, usize, Vec<Op>), String> {
     let bounded = |s: &str| positive(s).filter(|n| *n <= 8).map(|n| n as usize);
     let cap = bounded(cap).ok_or("capacity must be 1..8")?;
     let limit = bounded(limit).ok_or("active limit must be 1..8")?;
-    if profile == Profile::Proxy && cap != limit { return Err("proxy profile requires active limit equal to capacity".into()); }
+    if profile != Profile::Physical && cap != limit { return Err("retained-credit profile requires active limit equal to capacity".into()); }
     let mut sends = BTreeSet::new();
     let mut ids = BTreeSet::new();
     let mut endpoints = BTreeSet::new();
@@ -136,13 +141,14 @@ fn parse(input: &str) -> Result<(Profile, usize, usize, Vec<Op>), String> {
             _ => matches!(outcome, Outcome::Ok|Outcome::Denied),
         };
         if !valid { return Err(err("outcome not valid for operation kind")); }
-        if profile == Profile::Proxy {
-            if matches!(kind, Kind::Graceful) || outcome == Outcome::Duplicate {
-                return Err(err("unsupported proxy operation or outcome"));
+        if profile != Profile::Physical {
+            if (profile == Profile::Proxy && matches!(kind, Kind::Graceful)) ||
+                (profile == Profile::NativePort && matches!(kind, Kind::Abrupt)) || outcome == Outcome::Duplicate {
+                return Err(err("unsupported retained-credit operation or outcome"));
             }
             if let Kind::Send(message_id) = kind {
                 if !sends.insert(message_id) {
-                    return Err(err("proxy send attempts require distinct observation IDs"));
+                    return Err(err("retained-credit send attempts require distinct observation IDs"));
                 }
             }
         }
@@ -274,5 +280,21 @@ mod tests {
             "proxy-mailbox-history-v1 a 1 2 2\nop 1 1 2 send 1 duplicate\n",
             "proxy-mailbox-history-v1 a 1 2 2\nop 1 1 2 send 1 ok\nop 2 3 4 send 1 full\n",
         ] { assert!(validate(h).unwrap_err().starts_with("INVALID_HISTORY")); }
+    }
+
+    #[test]
+    fn native_port_seal_preserves_ownership() {
+        let h = "native-port-history-v1 a 1 1 1\nop 1 1 2 send 1 ok\nop 2 3 4 begin - begin:1\nop 3 5 6 send 2 full\nop 4 7 8 graceful - denied\nop 5 9 10 send 3 closed\nop 6 11 12 retire 1 ok\nop 7 13 14 retire 1 denied\nop 8 15 16 graceful - ok\n";
+        assert!(validate(h).is_ok());
+        for (a,b) in [("graceful - denied","graceful - ok"),("send 3 closed","send 3 ok"),("retire 1 denied","retire 1 ok")] {
+            assert!(validate(&h.replace(a,b)).unwrap_err().starts_with("NONLINEARIZABLE"));
+        }
+    }
+    #[test]
+    fn native_port_no_proxy_watermark_fence() {
+        let h = "native-port-history-v1 a 1 2 2\nop 1 1 2 send 1 ok\nop 2 3 4 send 2 ok\nop 3 5 6 begin - begin:1\nop 4 7 8 begin - begin:2\nop 5 9 10 retire 2 ok\nop 6 11 12 send 3 ok\nop 7 13 14 begin - begin:3\nop 8 15 16 retire 1 ok\n";
+        assert!(validate(h).is_ok());
+        assert!(validate(&h.replace("native-port-history-v1","proxy-mailbox-history-v1")).unwrap_err().starts_with("NONLINEARIZABLE"));
+        assert!(validate("native-port-history-v1 a 1 1 1\nop 1 1 2 abrupt - ok\n").unwrap_err().starts_with("INVALID_HISTORY"));
     }
 }
