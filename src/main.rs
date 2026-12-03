@@ -1,4 +1,5 @@
 mod input;
+mod lifecycle;
 use std::io;
 use std::process::ExitCode;
 
@@ -94,13 +95,19 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    if !args.is_empty() {
+    if !args.is_empty() && !(args.len() == 1 && args[0] == "--lifecycle-v2") {
         eprintln!("unexpected arguments");
         return ExitCode::from(2);
     }
     let result = input::text(io::stdin().lock(), 1024 * 1024)
         .map_err(|error| format!("stdin: {error}"))
-        .and_then(|input| run(&input, &args));
+        .and_then(|input| {
+            if args.is_empty() {
+                run(&input, &args)
+            } else {
+                lifecycle::validate(&input)
+            }
+        });
     match result {
         Ok(output) => {
             use std::io::Write;
