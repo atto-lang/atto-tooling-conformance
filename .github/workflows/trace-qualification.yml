@@ -109,6 +109,18 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           bash ci/java-rw-concurrent.sh
+      - name: Check synthetic validation stage classification
+        run: node formal/validation-stage-reference.mjs
+      - name: Check bounded trace identity renaming
+        run: node formal/trace-renaming-reference.mjs
+      - name: Check bounded recovered receipt scope
+        run: node formal/recovered-receipt-scope.mjs
+      - name: Check retirement claim wire vectors
+        run: node formal/retirement-wire.mjs
+      - name: Check bounded issuer revocation
+        run: node formal/issuer-revocation-reference.mjs
+      - name: Check bounded modern MCP metadata routing
+        run: node formal/modern-mcp-routing-reference.mjs
       - name: Qualify actual Java compiler ownership and suspension fixtures
         run: |
           test -x "${JAVA_HOME_21_X64:?JDK 21 unavailable}/bin/javac"
