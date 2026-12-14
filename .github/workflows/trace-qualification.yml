@@ -117,3 +117,5 @@ jobs:
         run: node formal/recovered-receipt-scope.mjs
       - name: Check retirement claim wire vectors
         run: node formal/retirement-wire.mjs
+      - name: Check bounded issuer revocation
+        run: node formal/issuer-revocation-reference.mjs
