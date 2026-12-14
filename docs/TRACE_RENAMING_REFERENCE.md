@@ -1,0 +1,3 @@
+# Bounded event identity normalization reference
+
+`node formal/trace-renaming-reference.mjs` checks v1 trace semantics using synthetic three-event traces, bounded safe integer identifiers and ticks. Preserve tick, actor, event kind, sequence and cause position; only stream-local event identifiers may be renamed. Enumerate all six bijections per trace, plus semantic difference and invalid-event controls. This is an independent bounded reference for the existing Rust comparator's event normalization, not a full text parser or a proof of its implementation. No backend output or real runtime histories are supplied. All eleven compiler backends remain unqualified by this reference. Use actual emitted traces and the existing Rust CLI for backend differential qualification.
