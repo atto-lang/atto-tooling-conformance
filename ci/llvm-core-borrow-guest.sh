@@ -3,8 +3,8 @@
 set -euo pipefail
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-head=7d3566ae5ad232baacb1f3f7c8ecfc99ef477404
-tree=42392ae94ff6654729f6e314cafca1e949a1403d
+head=83fa45555f95b49852f87c40f6b8ee9186c9b601
+tree=e9cf4c065d5b7adc9e9e224d420244711ba9698c
 src="$work/llvm"
 git init -q "$src"
 GIT_TERMINAL_PROMPT=0 git -C "$src" -c credential.helper= -c http.extraHeader= fetch --depth=1 https://github.com/atto-lang/atto-source.llvm.git "$head"
