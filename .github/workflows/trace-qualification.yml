@@ -121,3 +121,5 @@ jobs:
         run: node formal/issuer-revocation-reference.mjs
       - name: Check bounded modern MCP metadata routing
         run: node formal/modern-mcp-routing-reference.mjs
+      - name: Check bounded migration atomicity
+        run: node formal/migration-atomicity-reference.mjs
