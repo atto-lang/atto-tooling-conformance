@@ -115,3 +115,5 @@ jobs:
         run: node formal/trace-renaming-reference.mjs
       - name: Check bounded recovered receipt scope
         run: node formal/recovered-receipt-scope.mjs
+      - name: Check retirement claim wire vectors
+        run: node formal/retirement-wire.mjs
