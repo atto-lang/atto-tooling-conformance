@@ -111,3 +111,5 @@ jobs:
           bash ci/java-rw-concurrent.sh
       - name: Check synthetic validation stage classification
         run: node formal/validation-stage-reference.mjs
+      - name: Check bounded trace identity renaming
+        run: node formal/trace-renaming-reference.mjs
