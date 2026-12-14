@@ -1,0 +1,3 @@
+# Candidate retirement claim wire vectors
+
+Run `node formal/retirement-wire.mjs`. Six independent Python HMAC-SHA256 vectors check domain, binary scope, length-prefixed ASCII names, signed big-endian 64-bit bounds and distinct measured/unknown-cost tags. The test-only key is public and MUST NOT be used in production. This is a host wire interoperability reference for future compiler tooling; no backend guest, transport, issuer or security deployment is qualified. External MCP Rust candidate #28 includes the first shared vector. Actual backend adapters must independently execute the corpus before claiming parity.
