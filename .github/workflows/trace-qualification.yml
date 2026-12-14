@@ -109,3 +109,5 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           bash ci/java-rw-concurrent.sh
+      - name: Check synthetic validation stage classification
+        run: node formal/validation-stage-reference.mjs

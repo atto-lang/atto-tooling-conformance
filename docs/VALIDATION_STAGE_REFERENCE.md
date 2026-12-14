@@ -1,0 +1,7 @@
+# Validation stage reference (synthetic only)
+
+The external MCP validation stage contract is a candidate for shared compiler tooling conformance. Compiler, Tests, Runtime and Proof are deterministic stage categories; Ai is advisory. Required deterministic stages must be Pass and sponsored review must be Reviewed. Missing, Unknown, NotExecuted and NotApplicable never satisfy a required stage. Any recorded Fail prevents completion. Reject mismatched scope, duplicates, blank reasons and invalid status combinations. AI cannot count as deterministic proof.
+
+Run `node formal/validation-stage-reference.mjs`. This exhaustively enumerates seven stage outcomes (including absence), five stages, every required-stage subset and both sponsored modes. Synthetic scope is an equality token, not cryptographic provenance. This is not the signed runtime evidence contract; trusted provenance, real compiler execution, independent proof checking and actual backend adapters remain separate.
+
+Candidate consumers: atto-source.java, .llvm, .wasm, .forge, .net, .cranelift, .rs, .js, .hdl, .realtime, .atto. All are NOT_EXECUTED for this profile until an actual adapter produces evidence; no compiler parity is established by running the oracle. The reference adds strict invalid-input controls beyond typed Rust input semantics. This is a reference harness, not a user-facing CLI or a language specification change.
