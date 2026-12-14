@@ -119,3 +119,5 @@ jobs:
         run: node formal/retirement-wire.mjs
       - name: Check bounded issuer revocation
         run: node formal/issuer-revocation-reference.mjs
+      - name: Check bounded modern MCP metadata routing
+        run: node formal/modern-mcp-routing-reference.mjs
