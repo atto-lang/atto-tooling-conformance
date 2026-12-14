@@ -121,6 +121,8 @@ jobs:
         run: node formal/issuer-revocation-reference.mjs
       - name: Check bounded modern MCP metadata routing
         run: node formal/modern-mcp-routing-reference.mjs
+      - name: Check bounded migration atomicity
+        run: node formal/migration-atomicity-reference.mjs
       - name: Qualify actual Java compiler ownership and suspension fixtures
         run: |
           test -x "${JAVA_HOME_21_X64:?JDK 21 unavailable}/bin/javac"
